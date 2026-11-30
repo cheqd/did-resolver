@@ -21,6 +21,8 @@ type (
 		Result               types.ResolutionResultI
 		RequestedContentType types.ContentType
 		Profile              string
+		// AcceptsResourceMediaType is set by the resource data route: the client may ask for the resource's media type.
+		AcceptsResourceMediaType bool
 	}
 )
 
@@ -41,13 +43,37 @@ func (dd BaseRequestService) GetDereferencing() bool {
 	return dd.IsDereferencing
 }
 
+// MayAskForResourceMediaType reports whether the request may return resource data, so it may name a media type other
+// than the DID resolution ones: the resource data route, or a DID URL with resource queries.
+func (dd BaseRequestService) MayAskForResourceMediaType(c ResolverContext) bool {
+	if dd.AcceptsResourceMediaType {
+		return true
+	}
+	return len(types.ResourceSupportedQueries.IntersectWithUrlValues(c.QueryParams())) > 0
+}
+
+// CheckResourceMediaType answers 406 when the client asked for a media type other than the DID resolution ones and the
+// result is not resource data of exactly that media type.
+func (dd BaseRequestService) CheckResourceMediaType(served types.ContentType, isResourceData bool) error {
+	requested := dd.GetContentType()
+	if requested.IsSupported() {
+		return nil
+	}
+	if isResourceData && requested.SameMediaType(served) {
+		return nil
+	}
+	return types.NewRepresentationNotSupportedError(dd.GetDid(), types.JSON, nil, dd.IsDereferencing)
+}
+
 // Basic implementation
 func (dd *BaseRequestService) BasicPrepare(c ResolverContext) error {
 	// isDereferencingOrFragment variable to decide if we need to check if the resource is dereferencing or fragment
 	isDereferencingOrFragment := dd.IsDereferencing && dd.Fragment == ""
 	// Get Accept header
 	dd.RequestedContentType, dd.Profile = GetPriorityContentType(c.Request().Header.Get(echo.HeaderAccept), isDereferencingOrFragment)
-	if !dd.GetContentType().IsSupported() {
+	// A request for resource data may name the resource's own media type (for example application/statuslist+jwt).
+	// Whether that matches is only known once the resource is read, so the check moves to the resource query.
+	if !dd.GetContentType().IsSupported() && !dd.MayAskForResourceMediaType(c) {
 		return types.NewRepresentationNotSupportedError(dd.GetDid(), types.JSON, nil, dd.IsDereferencing)
 	}
 

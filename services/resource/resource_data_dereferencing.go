@@ -16,6 +16,7 @@ type ResourceDataDereferencingService struct {
 
 func (dr *ResourceDataDereferencingService) Setup(c services.ResolverContext) error {
 	dr.IsDereferencing = true
+	dr.AcceptsResourceMediaType = true
 	return nil
 }
 
@@ -47,6 +48,9 @@ func (dr *ResourceDataDereferencingService) Query(c services.ResolverContext) er
 	result, err := c.ResourceService.DereferenceResourceData(dr.GetDid(), dr.ResourceId, dr.GetContentType())
 	if err != nil {
 		err.IsDereferencing = dr.IsDereferencing
+		return err
+	}
+	if err := dr.CheckResourceMediaType(result.DereferencingMetadata.ContentType, true); err != nil {
 		return err
 	}
 	return dr.SetResponse(result)

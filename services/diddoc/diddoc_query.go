@@ -341,6 +341,9 @@ func (dd *QueryDIDDocRequestService) Query(c services.ResolverContext) error {
 	if result == nil {
 		return types.NewRepresentationNotSupportedError(dd.GetDid(), dd.GetContentType(), nil, dd.IsDereferencing)
 	}
+	if err := dd.CheckResourceMediaType(types.ContentType(result.GetContentType()), dd.IsResourceData(result)); err != nil {
+		return err
+	}
 	return dd.SetResponse(result)
 }
 

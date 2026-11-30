@@ -18,6 +18,11 @@ func CustomHTTPErrorHandler(err error, c echo.Context) {
 	} else {
 		log.Warn().Err(identityError.Internal)
 	}
+	// A client that asked for a resource's own media type (for example application/statuslist+jwt) still gets a JSON
+	// error body, so say so.
+	if !identityError.ContentType.IsSupported() {
+		identityError.ContentType = types.JSON
+	}
 	c.Response().Header().Set(echo.HeaderContentType, string(identityError.ContentType))
 	err = c.JSONPretty(identityError.Code, identityError.DisplayMessage(), "  ")
 	if err != nil {
