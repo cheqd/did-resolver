@@ -18,12 +18,14 @@ func CustomHTTPErrorHandler(err error, c echo.Context) {
 	} else {
 		log.Warn().Err(identityError.Internal)
 	}
-	// A client that asked for a resource's own media type (for example application/statuslist+jwt) still gets a JSON
-	// error body, so say so.
-	if !identityError.ContentType.IsSupported() {
-		identityError.ContentType = types.JSON
+	// The error body is always JSON, so the header says so when the client asked for a media type the resolver does not
+	// produce itself (for example text/plain, or a resource's own type such as application/statuslist+jwt). The body's
+	// resolution metadata keeps the requested type, as before.
+	header := identityError.ContentType
+	if !header.IsSupported() {
+		header = types.JSON
 	}
-	c.Response().Header().Set(echo.HeaderContentType, string(identityError.ContentType))
+	c.Response().Header().Set(echo.HeaderContentType, string(header))
 	err = c.JSONPretty(identityError.Code, identityError.DisplayMessage(), "  ")
 	if err != nil {
 		log.Error().Err(err)
