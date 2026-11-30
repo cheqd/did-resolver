@@ -3,6 +3,7 @@ package types
 import (
 	"bytes"
 	"regexp"
+	"strings"
 )
 
 type ContentType string
@@ -31,6 +32,17 @@ func (cType ContentType) IsSupported() bool {
 		JSON:      true,
 	}
 	return supportedTypes[cType]
+}
+
+// BaseMediaType returns the media type without parameters (such as charset), in lower case.
+func (cType ContentType) BaseMediaType() string {
+	base, _, _ := strings.Cut(string(cType), ";")
+	return strings.ToLower(strings.TrimSpace(base))
+}
+
+// SameMediaType reports whether two content types name the same media type, ignoring parameters and case.
+func (cType ContentType) SameMediaType(other ContentType) bool {
+	return cType.BaseMediaType() != "" && cType.BaseMediaType() == other.BaseMediaType()
 }
 
 type TransformKeysType string

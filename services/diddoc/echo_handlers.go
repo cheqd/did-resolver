@@ -48,7 +48,10 @@ func DidDocEchoHandler(c echo.Context) error {
 	didParam := c.Param("did")
 	queryParams := c.Request().URL.Query()
 
-	if !requestedContentType.IsSupported() {
+	// A DID URL with resource queries may name the resource's own media type (for example application/statuslist+jwt);
+	// QueryDIDDocRequestService checks it against the resource it finds.
+	resourceQuery := len(types.ResourceSupportedQueries.IntersectWithUrlValues(queryParams)) > 0
+	if !requestedContentType.IsSupported() && !resourceQuery {
 		return types.NewRepresentationNotSupportedError(didParam, requestedContentType, nil, false)
 	}
 
